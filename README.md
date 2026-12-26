@@ -30,20 +30,20 @@
 ### Omarchy Game Vibes
 
 ```bash
-git clone https://github.com/vesmbo/vibes-well.git ~/Games/vibes/well
+git clone https://github.com/vesmbo/omarchy-well-game.git ~/Games/vibes/well
 ```
 
 После этого игра появится в меню Game Vibes.
 
 ### Запуск в браузере
 
-Скачайте [ZIP-архив](https://github.com/vesmbo/vibes-well/archive/refs/heads/main.zip),
+Скачайте [ZIP-архив](https://github.com/vesmbo/omarchy-well-game/archive/refs/heads/main.zip),
 распакуйте и откройте `index.html`. Или клонируйте репозиторий и запустите
 локальный сервер:
 
 ```bash
-git clone https://github.com/vesmbo/vibes-well.git
-cd vibes-well
+git clone https://github.com/vesmbo/omarchy-well-game.git
+cd omarchy-well-game
 python3 -m http.server 8000
 ```
 
