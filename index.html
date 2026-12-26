@@ -1,0 +1,1573 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Колодец</title>
+<meta name="description" content="Карточный пасьянс «Колодец» на две колоды и пять проходов">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--background); color: var(--foreground); font-family: ui-monospace, "JetBrainsMono Nerd Font", monospace; }
+  canvas { display: block; }
+  :root { --line: color-mix(in srgb, var(--foreground) 13%, transparent); --soft: color-mix(in srgb, var(--foreground) 58%, transparent); --tint: var(--accent); }
+  #hud { position: fixed; left: 0; right: 0; bottom: 0; height: 42px; box-sizing: border-box; background: var(--background); border-top: 1px solid var(--line); font: 14px sans-serif; user-select: none; z-index: 10; }
+  #progress { position: absolute; left: 0; top: -1px; height: 2px; width: 0; background: var(--tint); transition: width .2s; }
+  #hud .side { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; }
+  #hud button { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: 4px; cursor: pointer; }
+  #hud button:hover { background: color-mix(in srgb, var(--foreground) 9%, transparent); }
+  #hud button:disabled { opacity: .35; pointer-events: none; }
+  #hud #wordmark { height: 26px; padding: 0 6px; gap: 7px; font: 17px serif; }
+  #wordmark svg { width: 15px; height: 15px; fill: none; stroke: var(--tint); stroke-width: 2; }
+  #swatches { display: flex; gap: 7px; }
+  #hud .swatch { width: 16px; height: 22px; }
+  .swatch svg { width: 16px; height: 22px; }
+  #hud .swatch.on { outline: 1.5px solid var(--ring); outline-offset: 1.5px; }
+  .glyph { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  #hud .icon { width: 30px; height: 26px; color: color-mix(in srgb, var(--foreground) 78%, transparent); }
+  #hud .icon:hover { color: var(--foreground); }
+  #hud .icon.lit { margin: 0 4px; color: var(--foreground); background: color-mix(in srgb, var(--tint) 13%, transparent); border: 1px solid color-mix(in srgb, var(--tint) 50%, transparent); }
+  #hud .icon.lit:hover { background: color-mix(in srgb, var(--tint) 22%, transparent); }
+  #stats { position: absolute; left: 50%; top: 0; bottom: 0; transform: translateX(-50%); display: flex; align-items: center; gap: 22px; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .stat { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .stat .glyph { color: var(--soft); }
+  #status { position: absolute; inset: 0; display: none; place-items: center; font-size: 12px; pointer-events: none; }
+  #hud.stuck #stats { display: none; }
+  #hud.stuck #status { display: grid; }
+  #badges, #rings { position: fixed; inset: 0; pointer-events: none; }
+  #badges { z-index: 4; }
+  #rings { z-index: 6; }
+  .pile-badge { position: absolute; font: 700 11px/1 ui-monospace, monospace; padding: 2px 5px; border-radius: 4px; transform: translate(-100%, 0); font-variant-numeric: tabular-nums; letter-spacing: 0.2px; }
+  .pile-label { position: absolute; font: 600 10px/1 sans-serif; letter-spacing: 1px; text-transform: uppercase; transform: translateX(-50%); white-space: nowrap; opacity: 0.68; }
+  #rings i { position: absolute; box-sizing: border-box; }
+  #rings .faint { opacity: .82; }
+  #rings .breathe { animation: breathe .52s ease-in-out infinite alternate; }
+  @keyframes breathe { to { opacity: .25; } }
+  .screen { position: fixed; inset: 0; z-index: 20; display: none; place-items: center; text-align: center; pointer-events: none; background: color-mix(in srgb, var(--background) 45%, transparent); }
+  .screen.show { display: grid; }
+  .screen > div { padding: 28px 44px; border-radius: 14px; background: color-mix(in srgb, var(--background) 88%, transparent); border: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent); max-width: min(600px, 88vw); font-family: sans-serif; }
+  .screen button, .screen [data-click] { pointer-events: auto; }
+  .screen h1 { margin: 0 0 14px; font: 44px serif; color: var(--foreground); }
+  .screen p { margin: 8px 0; font-size: 15px; line-height: 1.45; }
+  .key { color: var(--accent); }
+  .dim { color: color-mix(in srgb, var(--foreground) 55%, var(--background)); }
+  .screen table { margin: 12px auto; border-spacing: 18px 5px; font-size: 14px; text-align: left; }
+  .screen td.key { font-family: ui-monospace, monospace; white-space: nowrap; }
+  .screen .rules-list { text-align: left; margin: 12px auto; padding: 10px 14px; border-radius: 8px; background: color-mix(in srgb, var(--foreground) 5%, transparent); font-size: 13px; line-height: 1.5; }
+  .screen .actions { display: flex; justify-content: center; gap: 10px; margin-top: 14px; }
+  .screen button.btn { cursor: pointer; padding: 8px 18px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--foreground) 22%, transparent); background: color-mix(in srgb, var(--foreground) 8%, transparent); color: var(--foreground); font: 600 14px sans-serif; }
+  .screen button.btn:hover { background: color-mix(in srgb, var(--tint) 22%, transparent); border-color: var(--tint); }
+  .screen button.btn.primary { background: var(--tint); color: var(--background); border-color: var(--tint); }
+</style>
+<!-- three.js 0.180 and its bloom passes, as one global THREE. Kept beside the
+     game so it runs as a standalone page; see THIRD_PARTY_NOTICES.md (MIT). -->
+<script src="./three.min.js"></script>
+</head>
+<body>
+<div id="hud">
+  <div id="progress"></div>
+  <div class="side" style="left: 12px; gap: 12px">
+    <button id="wordmark" data-do="keys" title="Управление и правила  ·  ?">
+      <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 4v16M4 12h16"/></svg>
+      Колодец
+    </button>
+    <span id="swatches"></span>
+  </div>
+  <div id="stats">
+    <span class="stat" title="Ходы"><svg class="glyph" viewBox="0 0 24 24"><path d="M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4"/></svg><span id="score">0</span></span>
+    <span class="stat" title="Время"><svg class="glyph" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0ZM12 7v5l3.2 2"/></svg><span id="time">00:00</span></span>
+    <span class="stat" title="Собрано на диагоналях"><svg class="glyph" viewBox="0 0 24 24"><path d="M12 3l8 9-8 9-8-9Z"/></svg><span id="found">0/104</span></span>
+    <span class="stat" title="Проход"><svg class="glyph" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5"/></svg><span id="pass">1/5</span></span>
+    <span class="stat" title="В колоде"><svg class="glyph" viewBox="0 0 24 24"><path d="M9 4h9a2 2 0 0 1 2 2v11M5 8h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/></svg><span id="stock">60</span></span>
+  </div>
+  <div id="status">Больше нет ходов. Отмените ход (Z) или начните новую игру (N).</div>
+  <div class="side" style="right: 12px; gap: 2px">
+    <button id="undo" class="icon" data-do="undo" title="Отменить ход  ·  Z"><svg class="glyph" viewBox="0 0 24 24"><path d="M8 5L3.5 9.5L8 14M3.5 9.5H14a5 5 0 0 1 0 10h-3"/></svg></button>
+    <button class="icon" data-do="hint" title="Подсказка  ·  H"><svg class="glyph" viewBox="0 0 24 24"><path d="M9 17.5h6M10 20.5h4M8.5 14a6 6 0 1 1 7 0c-.6.5-.9 1.1-1 2h-5c-.1-.9-.4-1.5-1-2Z"/></svg></button>
+    <button class="icon lit" data-do="deal" title="Новая игра  ·  N"><svg class="glyph" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  </div>
+</div>
+<div id="badges"></div>
+<div id="rings"></div>
+
+<div id="title" class="screen show"><div>
+  <h1>Колодец</h1>
+  <p>Пасьянс из двух колод (104 карты) с крестом и пятью проходами.</p>
+  <div class="rules-list">
+    <strong>Диагонали:</strong> от Короля вниз до Туза по масти (две серии подряд, 26 карт в стопке).<br>
+    <strong>Внешний крест и Склад:</strong> по масти вверх (после Короля — Туз). На пустую ячейку внешнего креста из внутреннего креста кладётся карта только в свой луч.<br>
+    <strong>Колода:</strong> сдаёт в Ряд 5, 4, 3, 2 и 1 карту за проход.
+  </div>
+  <p class="dim">Кликните карту и цель или перетащите её. Двойной клик отправляет карту в лучшее место.</p>
+  <p><span class="key">Пробел</span> — играть · <span class="key">?</span> — управление</p>
+  <p class="dim">Рекорд (меньше ходов): <span id="best">—</span></p>
+</div></div>
+
+<div id="paused" class="screen"><div>
+  <h1>Пауза</h1>
+  <table id="paused-keys"></table>
+  <p>Нажмите <span class="key">Esc</span>, чтобы продолжить</p>
+  <p class="leave">Нажмите <span class="key">Q</span>, чтобы вернуться в Game Vibes</p>
+</div></div>
+
+<div id="over" class="screen"><div>
+  <h1 id="over-title">Колодец сложен</h1>
+  <p id="over-detail" class="dim"></p>
+  <p id="over-best" class="key"></p>
+  <div class="actions">
+    <button id="over-undo" class="btn" type="button">Отменить ход (Z)</button>
+    <button id="over-new" class="btn primary" type="button">Новая игра (Пробел)</button>
+  </div>
+</div></div>
+
+<div id="help" class="screen"><div>
+  <h1>Управление</h1>
+  <table id="keys">
+    <tr><td class="key">← → ↑ ↓</td><td>Перемещение курсора по столу</td></tr>
+    <tr><td class="key">Пробел / Enter</td><td>Взять / положить карту (или сдать ряд)</td></tr>
+    <tr><td class="key">F</td><td>Отправить карту в лучшее место</td></tr>
+    <tr><td class="key">D</td><td>Сдать из колоды в ряд</td></tr>
+    <tr><td class="key">Esc</td><td>Снять выделение или пауза</td></tr>
+    <tr><td class="key">H</td><td>Подсказка</td></tr>
+    <tr><td class="key">Z</td><td>Отменить ход</td></tr>
+    <tr><td class="key">N</td><td>Новая игра</td></tr>
+    <tr><td class="key">1 2 3 4</td><td>Стиль карт</td></tr>
+    <tr><td class="key">M</td><td>Звук вкл/выкл</td></tr>
+    <tr><td class="key">?</td><td>Управление</td></tr>
+  </table>
+  <p class="dim">Нажмите любую клавишу, чтобы закрыть</p>
+</div></div>
+
+<script type="module">
+
+// =============================================================================
+// SETTINGS
+// =============================================================================
+const NAME = 'well';
+const PALETTE = themed({
+  mode: 'dark',
+  background: '#16242d', foreground: '#d6e2ee', accent: '#8bc9eb', muted: '#304860',
+  red: '#4d86b0', green: '#5e95bc', yellow: '#6fa4c9', blue: '#6fb8e3', magenta: '#8bc9eb', cyan: '#b4e4f6', orange: '#8bc9eb',
+});
+const BEST_IS = 'lower';
+const formatScore = value => Math.floor(value).toLocaleString();
+const KEY_REPEAT = true;
+
+// =============================================================================
+// THE FRAME, PART ONE
+// =============================================================================
+function launchParam(name) {
+  return new URLSearchParams(location.hash.slice(1)).get(name);
+}
+
+function themed(fallback) {
+  let current = {};
+  try { current = JSON.parse(launchParam('palette') ?? '{}'); } catch {}
+  const palette = { ...fallback };
+  for (const key of Object.keys(fallback)) {
+    const value = current[key];
+    if (key === 'mode' ? value === 'light' || value === 'dark' : /^#[0-9a-f]{6}$/i.test(value ?? '')) palette[key] = value;
+  }
+  return palette;
+}
+
+for (const [key, value] of Object.entries(PALETTE)) document.documentElement.style.setProperty(`--${key}`, value);
+
+const saved = {
+  get(key, fallback) { try { const v = JSON.parse(localStorage.getItem(`omarchy-game:${NAME}:${key}`)); return v ?? fallback; } catch { return fallback; } },
+  set(key, value) { try { localStorage.setItem(`omarchy-game:${NAME}:${key}`, JSON.stringify(value)); } catch {} },
+  remove(key) { try { localStorage.removeItem(`omarchy-game:${NAME}:${key}`); } catch {} },
+};
+
+const FIXED_SEED = launchParam('seed') !== null;
+let _seed = Number(launchParam('seed') ?? Date.now()) >>> 0;
+function random() {
+  _seed = (_seed + 0x6d2b79f5) >>> 0;
+  let t = Math.imul(_seed ^ (_seed >>> 15), _seed | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+} catch (error) {
+  for (const screen of document.querySelectorAll('.screen, #hud')) screen.remove();
+  document.body.insertAdjacentHTML('beforeend', '<div class="screen show"><div><h1>NO 3D</h1><p>This game needs WebGL, and the browser could not start it on this computer.</p><p class="dim"></p></div></div>');
+  document.querySelector('.screen .dim').textContent = error.message;
+  addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.code === 'Escape' || event.key.toLowerCase() === 'q') history.back();
+  });
+  throw error;
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(PALETTE.background);
+
+const camera = new THREE.OrthographicCamera(0, innerWidth, 0, -innerHeight, 0.1, 1000);
+camera.position.z = 500;
+
+const _light = PALETTE.mode === 'light';
+scene.add(new THREE.HemisphereLight('#ffffff', PALETTE.background, _light ? 0.7 : 0.9));
+const sun = new THREE.DirectionalLight('#ffffff', _light ? 1.2 : 1.5);
+sun.position.set(6, 15, 8);
+scene.add(sun);
+
+function fitCamera(width, depth, { tilt = 0.9, target = [0, 0, 0], margin = 0.9 } = {}) {
+  const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => new THREE.Vector3(target[0] + x * width / 2, target[1], target[2] + z * depth / 2));
+  const place = distance => {
+    camera.position.set(target[0], target[1] + distance * Math.sin(tilt), target[2] + distance * Math.cos(tilt));
+    camera.lookAt(...target);
+    camera.updateMatrixWorld();
+  };
+  const fits = () => corners.every(corner => {
+    if (corner.clone().applyMatrix4(camera.matrixWorldInverse).z >= 0) return false;
+    const p = corner.clone().project(camera);
+    return Math.abs(p.x) <= margin && Math.abs(p.y) <= margin;
+  });
+  let near = 0.5, far = 1000;
+  for (let i = 0; i < 40; i++) {
+    const distance = (near + far) / 2;
+    place(distance);
+    if (fits()) far = distance; else near = distance;
+  }
+  place(far);
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  if (typeof resized === 'function') resized();
+});
+
+const ACTIONS = {
+  left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'],
+  action: ['Space', 'Enter', 'NumpadEnter'], pause: ['Escape', 'p'], leave: ['q'], mute: ['m'], help: ['/', '?'],
+  send: ['f'], draw: ['d'], hint: ['h'], undo: ['z'], deal: ['n'],
+  series0: ['Digit1'], series1: ['Digit2'], series2: ['Digit3'], series3: ['Digit4'],
+};
+const keyBinding = event => {
+  const key = event.key.toLowerCase();
+  return /^[a-z/?]$/.test(key) ? key : event.code;
+};
+const _held = new Map(), _pressed = new Set(), _stepPressed = new Set();
+let _inStep = false;
+const isHeld = action => [..._held.values()].some(key => ACTIONS[action].includes(key));
+const wasPressed = action => ACTIONS[action].some(key => (_inStep ? _stepPressed : _pressed).has(key));
+addEventListener('keydown', event => {
+  const key = (event.repeat && _held.get(event.code)) || keyBinding(event);
+  if (Object.values(ACTIONS).flat().includes(key)) event.preventDefault();
+  const moving = ['left', 'right', 'up', 'down'].some(action => ACTIONS[action].includes(key));
+  if (!event.repeat || (KEY_REPEAT && moving)) { _pressed.add(key); _stepPressed.add(key); }
+  _held.set(event.code, key);
+  _unlockSound();
+});
+addEventListener('keyup', event => _held.delete(event.code));
+addEventListener('blur', () => _held.clear());
+
+const pointer = new THREE.Vector2(), _clicks = new Set(), _stepClicks = new Set(), _raycaster = new THREE.Raycaster();
+const wasClicked = (button = 0) => (_inStep ? _stepClicks : _clicks).has(button);
+renderer.domElement.addEventListener('pointermove', event => pointer.set(event.clientX / innerWidth * 2 - 1, -(event.clientY / innerHeight) * 2 + 1));
+renderer.domElement.addEventListener('pointerdown', event => { _clicks.add(event.button); _stepClicks.add(event.button); _unlockSound(); });
+renderer.domElement.addEventListener('contextmenu', event => event.preventDefault());
+document.addEventListener('mousedown', event => { if (event.target.closest('button')) event.preventDefault(); });
+function pick(objects) {
+  _raycaster.setFromCamera(pointer, camera);
+  return _raycaster.intersectObjects(objects, true)[0] ?? null;
+}
+function pickPlane(y = 0) {
+  _raycaster.setFromCamera(pointer, camera);
+  return _raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), new THREE.Vector3());
+}
+
+let _audio = null, _muted = saved.get('muted', false);
+function _unlockSound() {
+  try { _audio ??= new AudioContext(); _audio.resume(); } catch {}
+}
+function sound(freq = 440, seconds = 0.1, type = 'square', slideTo = freq, volume = 0.15) {
+  if (_muted || _audio?.state !== 'running') return;
+  const t = _audio.currentTime, osc = _audio.createOscillator(), gain = _audio.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(1, slideTo), t + seconds);
+  gain.gain.setValueAtTime(volume, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+  osc.connect(gain).connect(_audio.destination);
+  osc.start(t);
+  osc.stop(t + seconds);
+}
+function noise(seconds = 0.15, volume = 0.2, tone = 2000) {
+  if (_muted || _audio?.state !== 'running') return;
+  const t = _audio.currentTime, buffer = _audio.createBuffer(1, Math.ceil(_audio.sampleRate * seconds), _audio.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const source = _audio.createBufferSource(), filter = _audio.createBiquadFilter(), gain = _audio.createGain();
+  source.buffer = buffer;
+  filter.type = 'lowpass';
+  filter.frequency.value = tone;
+  gain.gain.setValueAtTime(volume, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+  source.connect(filter).connect(gain).connect(_audio.destination);
+  source.start(t);
+}
+
+const $ = id => document.getElementById(id);
+let state = 'title', score = 0, best = saved.get('best', null), shake = 0;
+let _helpFrom = 'title';
+
+// =============================================================================
+// THE GAME — Пасьянс «Колодец» (Well Solitaire, 104 cards)
+// =============================================================================
+const FOOTER = 42;
+const DECK_SIZE = 104;
+const PILE_DECK = 0;
+const PILE_STOCK = 1;
+const PILE_ROW = 2;       // 2..6 (5 ячеек ряда)
+const PILE_INNER = 7;     // 7..10 (внутренний крест: верх, низ, лево, право)
+const PILE_OUTER = 11;    // 11..14 (внешний крест: верх, низ, лево, право)
+const PILE_DIAG = 15;     // 15..18 (диагонали: ВЛ, ВП, НП, НЛ)
+const PILES = 19;
+const MAX_ACTIONS = 100000;
+
+const LABELS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+// Масти: 0=Пики, 1=Черви, 2=Бубны, 3=Трефы (как в cards)
+const SUIT_PATHS = [
+  'M12 2C17 8 22 11 22 15A4.6 4.6 0 0 1 13.2 16.6C13.4 19 14.2 20.6 15.5 22H8.5C9.8 20.6 10.6 19 10.8 16.6A4.6 4.6 0 0 1 2 15C2 11 7 8 12 2Z',
+  'M12 21C5 15 2 11.5 2 7.5A5 5 0 0 1 12 6A5 5 0 0 1 22 7.5C22 11.5 19 15 12 21Z',
+  'M12 2L20 12L12 22L4 12Z',
+  'M12 2a4.6 4.6 0 1 1 0 9.2a4.6 4.6 0 1 1 0-9.2ZM6.6 8.4a4.6 4.6 0 1 1 0 9.2a4.6 4.6 0 1 1 0-9.2ZM17.4 8.4a4.6 4.6 0 1 1 0 9.2a4.6 4.6 0 1 1 0-9.2ZM11 11h2c0 5 .8 8.6 2.5 11h-7c1.7-2.4 2.5-6 2.5-11Z',
+];
+const SUITS = SUIT_PATHS.map(path => new Path2D(path));
+const cardFaceId = id => id % 52;
+const suitOf = id => Math.floor(cardFaceId(id) / 13);
+const rankOf = id => cardFaceId(id) % 13; // 0=A .. 12=K
+const isRed = id => suitOf(id) === 1 || suitOf(id) === 2;
+
+const rgb = hex => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16));
+const css = (parts, a = 1) => `rgba(${parts.map(Math.round).join(',')},${a})`;
+const alpha = (hex, a) => css(rgb(hex), a);
+const darker = (hex, by) => css(rgb(hex).map(part => part / by));
+const tint = (base, over, a) => css(rgb(base).map((part, i) => part + (rgb(over)[i] - part) * a));
+const LIGHT = PALETTE.mode === 'light', FG = PALETTE.foreground, BACK = PALETTE.background;
+
+const phosphorRed = (() => {
+  const apart = (a, b) => rgb(a).reduce((sum, part, i) => sum + Math.abs(part - rgb(b)[i]) / 255, 0);
+  return [PALETTE.accent, PALETTE.red, PALETTE.orange, PALETTE.magenta, PALETTE.blue].find(c => apart(c, FG) > 0.45 && apart(c, BACK) > 0.45) ?? PALETTE.accent;
+})();
+
+const LOOKS = [
+  { name: 'Phosphor', about: 'В цветах темы', tint: PALETTE.accent, radius: 0, table: darker(BACK, LIGHT ? 1.08 : 1.7), pattern: 'dots', patternColor: alpha(FG, 0.12),
+    face: BACK, edge: tint(BACK, FG, 0.32), red: phosphorRed, black: FG, backFrame: darker(BACK, LIGHT ? 1.04 : 1.25), backFill: darker(BACK, LIGHT ? 1.04 : 1.25),
+    backLine: alpha(FG, 0.2), backEdge: tint(BACK, FG, 0.32), backInset: 1, slot: alpha(FG, 0.28), slotWidth: 1, slotFill: 'transparent', mark: alpha(FG, 0.28),
+    ring: PALETTE.accent, errRing: PALETTE.red, cursor: FG, shadow: 'rgba(0,0,0,.35)', family: 'monospace', weight: 700, indexSize: 17, pipSize: 14, padX: 9, padY: 6,
+    centreSize: 58, centreY: 52, centreOutline: true, bleed: false, disc: false, bottomIndex: false, badgeBg: tint(BACK, FG, 0.14), badgeFg: FG },
+  { name: 'Baize', about: 'Сукно, слоновая кость и латунь', tint: '#8fbf9f', radius: 9, table: '#1d4a38', pattern: '', patternColor: 'transparent',
+    face: '#f6efdd', edge: '#cbbd98', red: '#b0271f', black: '#1c1a17', backFrame: '#f6efdd', backFill: '#6e1f2a', backLine: 'rgba(246,239,221,.28)', backEdge: '#cbbd98', backInset: 5,
+    slot: 'rgba(222,190,118,.6)', slotWidth: 1.5, slotFill: 'rgba(0,0,0,.16)', mark: 'rgba(222,190,118,.52)',
+    ring: '#f2c14e', errRing: '#e05a4f', cursor: '#ffffff', shadow: 'rgba(0,0,0,.4)', family: 'serif', weight: 800, indexSize: 20, pipSize: 14, padX: 9, padY: 3,
+    centreSize: 48, centreY: 53, centreOutline: false, bleed: false, disc: false, bottomIndex: true, badgeBg: 'rgba(18,46,35,.88)', badgeFg: '#f6efdd' },
+  { name: 'Riso', about: 'Две краски на бумаге', tint: '#8ea6ff', radius: 4, table: '#d3d9de', pattern: '', patternColor: 'transparent',
+    face: '#fbfaf6', edge: '#bfc4d0', red: '#cf3209', black: '#1b3bbb', backFrame: '#fbfaf6', backFill: '#1b3bbb', backLine: '#fbfaf6', backEdge: '#bfc4d0', backInset: 5,
+    slot: 'rgba(27,59,187,.35)', slotWidth: 2, slotFill: 'transparent', mark: 'rgba(27,59,187,.34)',
+    ring: '#14151a', errRing: '#cf3209', cursor: '#cf3209', shadow: '#cf3209', family: 'sans-serif', weight: 900, indexSize: 22, pipSize: 15, padX: 8, padY: 3,
+    centreSize: 106, centreY: 0, centreOutline: false, bleed: true, disc: false, bottomIndex: false, badgeBg: '#1b3bbb', badgeFg: '#fbfaf6' },
+  { name: 'Nocturne', about: 'Золото на ночном небе', tint: '#d9b872', radius: 10, table: '#111027', pattern: 'stars', patternColor: '#ece7d5',
+    face: '#1f1e44', edge: '#c9a961', red: '#f08f7e', black: '#ece7d5', backFrame: '#17163a', backFill: '#17163a', backLine: 'rgba(201,169,97,.55)', backEdge: '#c9a961', backInset: 5,
+    slot: 'rgba(201,169,97,.45)', slotWidth: 1, slotFill: 'rgba(17,16,39,.7)', mark: 'rgba(201,169,97,.52)',
+    ring: '#f4dc9c', errRing: '#f08f7e', cursor: '#ffffff', shadow: 'rgba(0,0,0,.5)', family: 'serif', weight: 700, indexSize: 24, pipSize: 13, padX: 10, padY: 1,
+    centreSize: 38, centreY: 60, centreOutline: false, bleed: false, disc: true, bottomIndex: false, badgeBg: 'rgba(23,22,58,.92)', badgeFg: '#f4dc9c' },
+];
+
+let look = LOOKS[0], L = null, ratio = 1;
+let game = null, infos = [], pileInfo = [], cards = [], dragShadow = null;
+let selPile = -1, targets = [], hintFrom = -1, hintTo = -1, stuck = false;
+let badFlashPile = -1, badFlashTimer = 0;
+let elapsed = 0, series = saved.get('series', 0), moveCount = 0;
+let keyboard = false, cursorPile = PILE_INNER;
+let dragPile = -1, press = null, lastClick = null, placedAt = 0, placedOn = -1;
+let resizing = false, settle = 0, paintDue = true, marksDue = true, hudText = '', tunes = [];
+let tableMesh, tableCanvas, backTexture, shadowTexture, faceTextures = [];
+const mouse = { x: 0, y: 0 }, events = [], clicks = [];
+
+// ---- Правила «Колодца»
+
+function deal(seed) {
+  const MASK = (1n << 64n) - 1n;
+  let s = BigInt(seed);
+  const next = () => {
+    s = (s + 0x9E3779B97F4A7C15n) & MASK;
+    let z = s;
+    z = ((z ^ (z >> 30n)) * 0xBF58476D1CE4E5B9n) & MASK;
+    z = ((z ^ (z >> 27n)) * 0x94D049BB133111EBn) & MASK;
+    return z ^ (z >> 31n);
+  };
+  const deck = [...Array(DECK_SIZE).keys()];
+  for (let i = DECK_SIZE - 1; i > 0; i--) {
+    const j = Number(next() % BigInt(i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  const piles = Array.from({ length: PILES }, () => []);
+  let at = 0;
+  // 4 стопки внутреннего креста по 10 карт (40 карт, открыта только верхняя)
+  for (let i = 0; i < 4; i++) {
+    for (let k = 0; k < 10; k++) piles[PILE_INNER + i].push({ id: deck[at++], up: k === 9 });
+  }
+  // 4 стопки внешнего креста по 1 карте (4 карты)
+  for (let i = 0; i < 4; i++) {
+    piles[PILE_OUTER + i].push({ id: deck[at++], up: true });
+  }
+  // Остальные 60 карт в колоду
+  while (at < DECK_SIZE) piles[PILE_DECK].push({ id: deck[at++], up: false });
+  return { seed, piles, dealSize: 5, passCount: 0, actions: [], history: [] };
+}
+
+function canPlaceAscending(topCard, newCardId) {
+  if (!topCard) return true;
+  if (suitOf(topCard.id) !== suitOf(newCardId)) return false;
+  return rankOf(newCardId) === (rankOf(topCard.id) + 1) % 13;
+}
+
+function canPlaceDescending(topCard, newCardId) {
+  if (!topCard) return rankOf(newCardId) === 12; // только Король на пустую диагональ
+  if (suitOf(topCard.id) !== suitOf(newCardId)) return false;
+  const expected = rankOf(topCard.id) > 0 ? rankOf(topCard.id) - 1 : 12;
+  return rankOf(newCardId) === expected;
+}
+
+function canGive(pile) {
+  if (pile === PILE_DECK || (pile >= PILE_DIAG && pile < PILES)) return false;
+  return game.piles[pile].length > 0;
+}
+
+function canMove(from, to) {
+  if (from === to || !canGive(from)) return false;
+  if (to === PILE_DECK || (to >= PILE_ROW && to < PILE_INNER) || (to >= PILE_INNER && to < PILE_OUTER)) return false;
+
+  const cardId = game.piles[from][game.piles[from].length - 1].id;
+  const dst = game.piles[to];
+  const top = dst.length ? dst[dst.length - 1] : null;
+
+  // Из внутреннего креста на пустую ячейку внешнего можно только в свой луч (INNER[i] -> OUTER[i])
+  if (from >= PILE_INNER && from < PILE_OUTER && to >= PILE_OUTER && to < PILE_DIAG && !top) {
+    if ((from - PILE_INNER) !== (to - PILE_OUTER)) return false;
+  }
+
+  if (to === PILE_STOCK || (to >= PILE_OUTER && to < PILE_DIAG)) {
+    return canPlaceAscending(top, cardId);
+  }
+
+  if (to >= PILE_DIAG && to < PILES) {
+    if (!top) {
+      const s = suitOf(cardId);
+      for (let d = PILE_DIAG; d < PILES; d++) {
+        if (d !== to && game.piles[d].length && suitOf(game.piles[d][0].id) === s) return false;
+      }
+    }
+    return canPlaceDescending(top, cardId);
+  }
+
+  return false;
+}
+
+function targetsFor(from) {
+  const result = [];
+  if (!canGive(from)) return result;
+  for (let to = 0; to < PILES; to++) if (canMove(from, to)) result.push(to);
+  return result;
+}
+
+function bestTarget(from) {
+  if (!canGive(from)) return -1;
+  // 1. На диагональ (всегда лучший ход)
+  for (let d = PILE_DIAG; d < PILES; d++) if (canMove(from, d)) return d;
+  // 2. Из внутреннего креста на свой луч внешнего
+  if (from >= PILE_INNER && from < PILE_OUTER) {
+    const ownOuter = PILE_OUTER + (from - PILE_INNER);
+    if (canMove(from, ownOuter)) return ownOuter;
+  }
+  // 3. На непустую ячейку внешнего креста (сборка по масти)
+  for (let o = PILE_OUTER; o < PILE_DIAG; o++) {
+    if (game.piles[o].length && canMove(from, o)) return o;
+  }
+  // 4. На непустой склад (сборка по масти)
+  if (game.piles[PILE_STOCK].length && canMove(from, PILE_STOCK)) return PILE_STOCK;
+  // 5. На пустую ячейку внешнего креста (если не перекладываем с пустого основания внешнего креста впустую)
+  const fromIsSingleOuter = from >= PILE_OUTER && from < PILE_DIAG && game.piles[from].length === 1;
+  if (!fromIsSingleOuter) {
+    for (let o = PILE_OUTER; o < PILE_DIAG; o++) {
+      if (!game.piles[o].length && canMove(from, o)) return o;
+    }
+  }
+  // 6. На пустой склад (если карта не одна на складе)
+  if (from !== PILE_STOCK && canMove(from, PILE_STOCK)) return PILE_STOCK;
+  return -1;
+}
+
+function snapshot() {
+  return {
+    piles: game.piles.map(p => p.map(c => ({ id: c.id, up: c.up }))),
+    dealSize: game.dealSize,
+    passCount: game.passCount,
+  };
+}
+
+function playMove(from, to, record = true) {
+  if (!canMove(from, to)) return false;
+  if (record) game.history.push(snapshot());
+  const card = game.piles[from].pop();
+  card.up = true;
+  game.piles[to].push(card);
+  if (from >= PILE_INNER && from < PILE_OUTER && game.piles[from].length) {
+    game.piles[from][game.piles[from].length - 1].up = true;
+  }
+  game.actions.push([from, to]);
+  return true;
+}
+
+function dealRowToBoard() {
+  const deck = game.piles[PILE_DECK];
+  const n = Math.min(game.dealSize, deck.length, 5);
+  for (let i = 0; i < n; i++) {
+    const card = deck.pop();
+    card.up = true;
+    game.piles[PILE_ROW + i].push(card);
+  }
+}
+
+function playDeckClick(record = true) {
+  if (game.dealSize <= 0) return false;
+  if (record) game.history.push(snapshot());
+  const deck = game.piles[PILE_DECK];
+  if (deck.length > 0) {
+    dealRowToBoard();
+  } else {
+    // Собрать карты из ячеек ряда послойно (снизу вверх, слева направо)
+    const rows = [];
+    for (let i = 0; i < 5; i++) {
+      rows.push(game.piles[PILE_ROW + i].splice(0));
+    }
+    const collected = [];
+    const maxDepth = rows.reduce((m, r) => Math.max(m, r.length), 0);
+    for (let depth = 0; depth < maxDepth; depth++) {
+      for (const row of rows) {
+        if (depth < row.length) collected.push(row[depth]);
+      }
+    }
+    for (let i = collected.length - 1; i >= 0; i--) {
+      const card = collected[i];
+      card.up = false;
+      deck.push(card);
+    }
+    game.dealSize -= 1;
+    game.passCount += 1;
+    if (game.dealSize > 0 && deck.length > 0) {
+      dealRowToBoard();
+    }
+  }
+  game.actions.push([-1, -1]);
+  return true;
+}
+
+function takeBack() {
+  if (!game.history.length) return false;
+  const snap = game.history.pop();
+  game.piles = snap.piles;
+  game.dealSize = snap.dealSize;
+  game.passCount = snap.passCount;
+  game.actions.pop();
+  return true;
+}
+
+const diagCount = () => game.piles.slice(PILE_DIAG, PILES).reduce((s, p) => s + p.length, 0);
+const won = () => diagCount() === DECK_SIZE;
+
+function hasValidMoves() {
+  for (let from = 0; from < PILES; from++) {
+    if (!canGive(from)) continue;
+    for (let to = 0; to < PILES; to++) {
+      if (canMove(from, to)) return true;
+    }
+  }
+  return false;
+}
+
+function isLost() {
+  if (won()) return false;
+  const deckHasCards = game.piles[PILE_DECK].length > 0;
+  return game.dealSize <= 0 && (deckHasCards || !hasValidMoves());
+}
+
+function findHint() {
+  const last = game.actions[game.actions.length - 1];
+  const isUndoBounce = (f, t) => last && last[0] === t && last[1] === f;
+
+  // 1. На диагонали
+  for (let from = 0; from < PILES; from++) {
+    if (!canGive(from)) continue;
+    for (let d = PILE_DIAG; d < PILES; d++) if (canMove(from, d)) return [from, d];
+  }
+  // 2. Из внутреннего креста во внешний (непустой или свой пустой)
+  for (let i = PILE_INNER; i < PILE_OUTER; i++) {
+    if (!canGive(i)) continue;
+    for (let o = PILE_OUTER; o < PILE_DIAG; o++) {
+      if (game.piles[o].length && canMove(i, o)) return [i, o];
+    }
+    const own = PILE_OUTER + (i - PILE_INNER);
+    if (!game.piles[own].length && canMove(i, own)) return [i, own];
+  }
+  // 3. Из ряда/склада на непустой внешний крест или склад
+  for (let r = PILE_ROW; r < PILE_INNER; r++) {
+    if (!canGive(r)) continue;
+    for (let o = PILE_OUTER; o < PILE_DIAG; o++) if (game.piles[o].length && canMove(r, o)) return [r, o];
+    if (game.piles[PILE_STOCK].length && canMove(r, PILE_STOCK)) return [r, PILE_STOCK];
+  }
+  if (canGive(PILE_STOCK)) {
+    for (let o = PILE_OUTER; o < PILE_DIAG; o++) {
+      if (game.piles[o].length && canMove(PILE_STOCK, o) && !isUndoBounce(PILE_STOCK, o)) return [PILE_STOCK, o];
+    }
+  }
+  // 4. Из внутреннего/ряда на пустой склад или внешний крест
+  for (let i = PILE_INNER; i < PILE_OUTER; i++) {
+    if (canMove(i, PILE_STOCK)) return [i, PILE_STOCK];
+  }
+  for (let r = PILE_ROW; r < PILE_INNER; r++) {
+    if (!canGive(r)) continue;
+    for (let o = PILE_OUTER; o < PILE_DIAG; o++) if (canMove(r, o)) return [r, o];
+    if (canMove(r, PILE_STOCK)) return [r, PILE_STOCK];
+  }
+  // 5. Сдать из колоды (или перевернуть ряд на новый проход)
+  const rowHasCards = game.piles.slice(PILE_ROW, PILE_INNER).some(p => p.length > 0);
+  if (game.dealSize > 0 && (game.piles[PILE_DECK].length > 0 || (game.dealSize > 1 && rowHasCards))) {
+    return [PILE_DECK, -1];
+  }
+  // 6. Любой оставшийся ход (не прямой откат)
+  for (let from = 0; from < PILES; from++) {
+    if (!canGive(from)) continue;
+    for (let to = 0; to < PILES; to++) {
+      if (canMove(from, to) && !isUndoBounce(from, to)) return [from, to];
+    }
+  }
+  if (game.dealSize > 0 && (game.piles[PILE_DECK].length > 0 || rowHasCards)) {
+    return [PILE_DECK, -1];
+  }
+  return null;
+}
+
+// ---- Состояние игры в работе
+
+function refresh() {
+  for (let pile = 0; pile < PILES; pile++) {
+    const here = game.piles[pile], size = here.length;
+    here.forEach((card, index) => {
+      infos[card.id] = { pile, index, count: size, up: card.up };
+    });
+    pileInfo[pile] = { count: size };
+  }
+  moveCount = game.actions.length;
+  score = moveCount;
+  place(!resizing && dragPile < 0);
+  marksDue = true;
+}
+
+function clearMarks() {
+  selPile = hintFrom = hintTo = -1;
+  targets = [];
+  stuck = false;
+  marksDue = true;
+}
+
+function save() {
+  if (!FIXED_SEED) {
+    saved.set('state', {
+      version: 1,
+      seed: game.seed,
+      actions: game.actions,
+      elapsed: Math.floor(elapsed),
+      series,
+    });
+  }
+}
+
+function restore() {
+  const data = FIXED_SEED ? null : saved.get('state', null);
+  if (!data || !Number.isInteger(data.seed) || data.seed < 1 || !Array.isArray(data.actions) || data.actions.length > MAX_ACTIONS) return false;
+  const before = game;
+  game = deal(data.seed);
+  const ok = data.actions.every(act => {
+    if (!Array.isArray(act) || act.length !== 2) return false;
+    return act[0] === -1 ? playDeckClick(true) : playMove(act[0], act[1], true);
+  });
+  if (!ok) { game = before; return false; }
+  elapsed = THREE.MathUtils.clamp(Number(data.elapsed) || 0, 0, 359999);
+  setSeries(THREE.MathUtils.clamp(Math.floor(Number(data.series) || 0), 0, 3), false);
+  return true;
+}
+
+function afterAction() {
+  clearMarks();
+  refresh();
+  if (won()) {
+    if (!FIXED_SEED) saved.remove('state');
+    celebrate();
+  } else if (isLost()) {
+    if (!FIXED_SEED) saved.remove('state');
+    failRound();
+  } else {
+    save();
+    noise(0.045, 0.1, 3200);
+  }
+}
+
+function celebrate() {
+  tunes = [[0, 523], [0.11, 659], [0.22, 784], [0.33, 1047], [0.5, 1319]];
+  $('over-undo').hidden = true;
+  endRound(true, { title: 'Колодец сложен!', detail: `${formatScore(score)} ходов за ${clock(elapsed)}` });
+}
+
+function failRound() {
+  sound(220, 0.22, 'sawtooth', 140, 0.08);
+  $('over-undo').hidden = game.history.length === 0;
+  endRound(false, { title: 'Ходов больше нет', detail: `Собрано ${diagCount()} из 104 карт · ${formatScore(score)} ходов` });
+}
+
+function move(from, to) {
+  if (won() || isLost() || game.actions.length >= MAX_ACTIONS || !playMove(from, to, true)) return false;
+  afterAction();
+  return true;
+}
+
+function clickDeck() {
+  if (won() || isLost() || game.actions.length >= MAX_ACTIONS) return;
+  if (playDeckClick(true)) {
+    noise(0.055, 0.12, 2400);
+    afterAction();
+  } else {
+    flashBad(PILE_DECK);
+  }
+}
+
+function flashBad(pile) {
+  badFlashPile = pile;
+  badFlashTimer = 0.36;
+  marksDue = true;
+  sound(190, 0.09, 'triangle', 150, 0.06);
+}
+
+function activate(pile) {
+  if (won() || isLost() || pile < 0 || pile >= PILES) return;
+  if (pile === PILE_DECK) { clearMarks(); clickDeck(); return; }
+  if (selPile >= 0 && pile !== selPile) {
+    if (canMove(selPile, pile)) return void move(selPile, pile);
+    clearMarks();
+    flashBad(pile);
+    return;
+  }
+  const same = pile === selPile;
+  clearMarks();
+  if (canGive(pile) && !same) {
+    selPile = pile;
+    targets = targetsFor(pile);
+    sound(520, 0.04, 'triangle', 620, 0.04);
+  }
+}
+
+function autoPlay(pile) {
+  if (won() || isLost() || pile < 0 || pile >= PILES) return false;
+  if (pile === PILE_DECK) { clickDeck(); return true; }
+  const to = bestTarget(pile);
+  if (to >= 0) return move(pile, to);
+  flashBad(pile);
+  return false;
+}
+
+function drop(from, to) {
+  if (won() || isLost() || !canMove(from, to)) return false;
+  return move(from, to);
+}
+
+function undo() {
+  if (!takeBack()) return;
+  clearMarks();
+  refresh();
+  save();
+  noise(0.045, 0.08, 2200);
+}
+
+function hint() {
+  if (won() || isLost()) return;
+  clearMarks();
+  const found = findHint();
+  if (found) {
+    hintFrom = found[0];
+    hintTo = found[1];
+    sound(660, 0.08, 'sine', 880, 0.05);
+  } else {
+    stuck = true;
+    sound(220, 0.16, 'sine', 180, 0.06);
+  }
+}
+
+function newGame() {
+  if (!FIXED_SEED) saved.remove('state');
+  game = deal(1 + Math.floor(random() * 0xfffffffe));
+  elapsed = 0;
+  clearMarks();
+  refresh();
+  save();
+}
+
+function setSeries(value, keep = true) {
+  if (value === series && look === LOOKS[value]) return;
+  series = value;
+  look = LOOKS[series];
+  paintDue = marksDue = true;
+  document.documentElement.style.setProperty('--tint', look.tint);
+  document.querySelectorAll('.swatch').forEach((swatch, i) => swatch.classList.toggle('on', i === series));
+  if (keep) {
+    saved.set('series', series);
+    if (game) save();
+  }
+}
+
+// ---- Разметка стола «Колодца»
+// Слева: DECK (ряд 0) и STOCK (ниже).
+// Справа (5 колонок): сверху 5 ячеек ROW, под ними Крест + 4 Диагонали.
+// Соотношения ровно из well_game, масштабируемые под любой размер окна.
+
+let PILE_XY = [];
+function measure() {
+  const width = innerWidth, height = innerHeight - FOOTER;
+  const snap = v => Math.floor(v * ratio) / ratio;
+  const padX = Math.max(16, width * 0.03), padY = Math.max(20, height * 0.03);
+  // Ширина = 6.72 * cw (1 слева + зазор + 5 колонок креста с шагом 1.18)
+  // Высота = 5.42 * ch (ROW 1 + зазор 0.18 + 4 вертикальных шага креста)
+  const cw = snap(Math.max(36, Math.min((width - 2 * padX) / 6.95, (height - 2 * padY) / (5.45 * 1.38))));
+  const ch = snap(cw * 1.38);
+  const gapX = cw * 0.18;
+  const crossStepX = cw + gapX;
+  const leftSplit = cw * 0.42;
+  const totalW = cw + leftSplit + 5 * cw + 4 * gapX;
+  const totalH = ch * 5.42;
+  const originX = snap((width - totalW) / 2);
+  const topY = snap((height - totalH) / 2);
+
+  const deckX = originX;
+  const deckY = topY;
+  const crossX0 = originX + cw + leftSplit; // левый край 5-колоночной сетки креста и ряда
+  const rowY = topY;
+
+  const wellTop = topY + ch * 1.16;
+  const stepY = ch * 1.075; // 142/132 в оригинале
+  const cx = crossX0 + 2 * crossStepX; // центральная колонка креста
+  const cyMid = wellTop + stepY * 1.5;   // Y горизонтальной оси креста
+
+  const stockY = wellTop; // на одном уровне с верхним внешним лучом (как 168 в well_game!)
+
+  L = { width, height, cw, ch, unit: cw / 112, originX, topY, deckX, deckY, stockY, crossX0, crossStepX, wellTop, stepY, cx, cyMid };
+
+  PILE_XY = [
+    [deckX, deckY],                                          // 0: DECK
+    [deckX, stockY],                                         // 1: STOCK
+    [crossX0 + 0 * crossStepX, rowY],                        // 2: ROW 0
+    [crossX0 + 1 * crossStepX, rowY],                        // 3: ROW 1
+    [crossX0 + 2 * crossStepX, rowY],                        // 4: ROW 2
+    [crossX0 + 3 * crossStepX, rowY],                        // 5: ROW 3
+    [crossX0 + 4 * crossStepX, rowY],                        // 6: ROW 4
+    [cx, cyMid - stepY * 0.54],                              // 7: INNER TOP
+    [cx, cyMid + stepY * 0.54],                              // 8: INNER BOTTOM
+    [cx - crossStepX, cyMid],                                // 9: INNER LEFT
+    [cx + crossStepX, cyMid],                                // 10: INNER RIGHT
+    [cx, wellTop],                                           // 11: OUTER TOP
+    [cx, wellTop + stepY * 3],                               // 12: OUTER BOTTOM
+    [cx - 2 * crossStepX, cyMid],                            // 13: OUTER LEFT
+    [cx + 2 * crossStepX, cyMid],                            // 14: OUTER RIGHT
+    [cx - crossStepX, wellTop + stepY * 0.46],               // 15: DIAG TL
+    [cx + crossStepX, wellTop + stepY * 0.46],               // 16: DIAG TR
+    [cx + crossStepX, wellTop + stepY * 2.54],               // 17: DIAG BR
+    [cx - crossStepX, wellTop + stepY * 2.54],               // 18: DIAG BL
+  ].map(([x, y]) => [snap(x), snap(y)]);
+}
+
+const pileX = pile => PILE_XY[pile][0];
+const pileY = pile => PILE_XY[pile][1];
+
+// Небольшой физический сдвиг карт в стопке, чтобы ощущалась толщина колоды
+function cardPos(info) {
+  const depth = Math.min(3, Math.floor((info.count - 1 - info.index) / 2));
+  const lift = Math.min(3, info.index);
+  const off = (info.count > 1 ? (info.index === info.count - 1 ? lift : Math.max(0, lift - depth)) : 0) * 1.4 * L.unit;
+  return [pileX(info.pile) + off, pileY(info.pile) - off];
+}
+
+function place(animate) {
+  const snap = v => Math.round(v * ratio) / ratio;
+  for (let id = 0; id < DECK_SIZE; id++) {
+    const card = cards[id], info = infos[id];
+    const [rawX, rawY] = cardPos(info);
+    const x = snap(rawX), y = snap(rawY);
+    if (x !== card.toX || y !== card.toY) {
+      card.fromX = card.x; card.fromY = card.y; card.toX = x; card.toY = y;
+      card.glide = animate ? 0 : 1;
+    }
+    if (!animate) { card.x = x; card.y = y; }
+    if (info.up !== card.up) {
+      card.up = info.up;
+      if (animate) card.flip = 0; else { card.flip = -1; card.shown = info.up; }
+    }
+  }
+}
+
+function hit(x, y) {
+  const inside = (left, top) => x >= left - 4 && x < left + L.cw + 8 && y >= top - 8 && y < top + L.ch + 4;
+  for (let pile = 0; pile < PILES; pile++) {
+    const here = game.piles[pile];
+    if (here.length) {
+      const [cx, cy] = cardPos(infos[here[here.length - 1].id]);
+      if (inside(cx, cy)) return { pile, card: true };
+    }
+    if (x >= pileX(pile) && x < pileX(pile) + L.cw && y >= pileY(pile) && y < pileY(pile) + L.ch) {
+      return { pile, card: false };
+    }
+  }
+  return null;
+}
+
+const draggable = pile => canGive(pile) && !won() && !isLost();
+
+function cancelDrag() {
+  dragPile = -1;
+  press = null;
+  place(true);
+}
+
+function endDrag() {
+  const topId = game.piles[dragPile][game.piles[dragPile].length - 1].id;
+  const [baseX, baseY] = cardPos(infos[topId]);
+  const centreX = baseX + mouse.x - press.x + L.cw / 2;
+  const centreY = baseY + mouse.y - press.y + L.ch / 2;
+
+  let nearest = -1, bestDist = Infinity;
+  for (let pile = 0; pile < PILES; pile++) {
+    if (pile === dragPile) continue;
+    const dx = pileX(pile) + L.cw / 2 - centreX;
+    const dy = pileY(pile) + L.ch / 2 - centreY;
+    const d = Math.hypot(dx, dy);
+    if (d < bestDist) { bestDist = d; nearest = pile; }
+  }
+
+  const fromPile = dragPile;
+  cards[topId].x += mouse.x - press.x;
+  cards[topId].y += mouse.y - press.y;
+  cards[topId].toX = NaN;
+  dragPile = -1;
+
+  if (nearest >= 0 && bestDist < L.cw * 0.95) {
+    if (!drop(fromPile, nearest)) {
+      flashBad(nearest);
+      place(true);
+    }
+  } else {
+    place(true);
+  }
+}
+
+function clickPile(pile) {
+  const before = game.actions.length;
+  activate(pile);
+  if (pile !== PILE_DECK && game.actions.length !== before) {
+    placedAt = performance.now();
+    placedOn = pile;
+  }
+}
+
+function pointerEvent(event) {
+  if (event.type === 'down') {
+    keyboard = false;
+    marksDue = true;
+    press = { x: event.x, y: event.y, at: hit(event.x, event.y), moved: false };
+  } else if (event.type === 'cancel') {
+    if (dragPile >= 0) cancelDrag();
+    press = null;
+  } else if (press) {
+    const at = press.at, now = performance.now();
+    if (press.moved && dragPile >= 0) endDrag();
+    else if (!at) clearMarks();
+    else if (!at.card) clickPile(at.pile);
+    else if (lastClick && lastClick.pile === at.pile && now - lastClick.time < 400) {
+      if (!(at.pile === placedOn && now - placedAt < 600)) autoPlay(at.pile);
+      lastClick = null;
+    } else {
+      clickPile(at.pile);
+      lastClick = { pile: at.pile, time: now };
+    }
+    press = null;
+  }
+}
+
+// ---- Навигация курсором по ближайшим ячейкам
+
+function navigate(dx, dy) {
+  keyboard = true;
+  marksDue = true;
+  const sx = pileX(cursorPile) + L.cw / 2, sy = pileY(cursorPile) + L.ch / 2;
+  let bestPile = cursorPile, bestScore = Infinity;
+  for (let p = 0; p < PILES; p++) {
+    if (p === cursorPile) continue;
+    const vx = pileX(p) + L.cw / 2 - sx;
+    const vy = pileY(p) + L.ch / 2 - sy;
+    if (dx !== 0) {
+      if (vx * dx <= 8) continue;
+      const dist = Math.abs(vx) + Math.abs(vy) * 1.9;
+      if (dist < bestScore) { bestScore = dist; bestPile = p; }
+    } else if (dy !== 0) {
+      if (vy * dy <= 8) continue;
+      const dist = Math.abs(vy) + Math.abs(vx) * 1.9;
+      if (dist < bestScore) { bestScore = dist; bestPile = p; }
+    }
+  }
+  if (bestPile !== cursorPile) {
+    cursorPile = bestPile;
+    sound(360, 0.02, 'sine', 420, 0.02);
+  }
+}
+
+function keyboardDo(fn) {
+  keyboard = true;
+  marksDue = true;
+  fn(cursorPile);
+}
+
+// ---- Отрисовка карт, рубашек и стола (CanvasTexture)
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2)));
+}
+
+function framed(ctx, w, h, r, fill, edge, width = 1) {
+  roundRect(ctx, 0, 0, w, h, r);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  roundRect(ctx, width / 2, width / 2, w - width, h - width, Math.max(0, r - width / 2));
+  ctx.strokeStyle = edge;
+  ctx.lineWidth = width;
+  ctx.stroke();
+}
+
+function drawSuit(ctx, suit, x, y, size, color, outline = false, stroke = 1.1) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size / 24, size / 24);
+  if (outline) { ctx.strokeStyle = color; ctx.lineWidth = stroke; ctx.lineJoin = 'round'; ctx.stroke(SUITS[suit]); }
+  else { ctx.fillStyle = color; ctx.fill(SUITS[suit]); }
+  ctx.restore();
+}
+
+function canvasFor(canvas, w, h) {
+  canvas.width = Math.max(1, Math.round(w * ratio));
+  canvas.height = Math.max(1, Math.round(h * ratio));
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+  return ctx;
+}
+
+function paintFace(ctx, faceId) {
+  const u = L.unit, w = L.cw, h = L.ch, suit = suitOf(faceId), ink = isRed(faceId) ? look.red : look.black, label = LABELS[rankOf(faceId)];
+  framed(ctx, w, h, look.radius * u, look.face, look.edge);
+  ctx.font = `${look.weight} ${Math.round(look.indexSize * u)}px ${look.family}`;
+  const metrics = ctx.measureText(label), rise = metrics.fontBoundingBoxAscent, line = rise + metrics.fontBoundingBoxDescent, pip = look.pipSize * u;
+  const index = (x, y) => {
+    ctx.fillStyle = ink;
+    ctx.fillText(label, x, y + rise);
+    drawSuit(ctx, suit, x + metrics.width + 5 * u, y + (line - pip) / 2, pip, ink);
+  };
+  index(look.padX * u, look.padY * u);
+  if (look.disc) {
+    ctx.lineWidth = 1;
+    for (const [size, strength] of [[86, 0.3], [76, 0.75]]) {
+      ctx.strokeStyle = alpha(look.edge, strength);
+      ctx.beginPath();
+      ctx.arc(w / 2, 80 * u, size * u / 2 - 0.5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  const size = look.centreSize * u;
+  ctx.save();
+  if (look.bleed) { roundRect(ctx, 0, 0, w, h, look.radius * u); ctx.clip(); }
+  drawSuit(ctx, suit, look.bleed ? w - size + 26 * u : (w - size) / 2, look.bleed ? h - size + 22 * u : look.centreY * u, size, ink, look.centreOutline);
+  ctx.restore();
+  if (look.bottomIndex) {
+    const rowWidth = metrics.width + 5 * u + pip;
+    ctx.save();
+    ctx.translate(w - look.padX * u - rowWidth / 2, h - look.padY * u - line / 2);
+    ctx.rotate(Math.PI);
+    index(-rowWidth / 2, -line / 2);
+    ctx.restore();
+  }
+}
+
+function paintBack(ctx) {
+  const u = L.unit, inset = Math.round(look.backInset * u), w = L.cw - 2 * inset, h = L.ch - 2 * inset;
+  framed(ctx, L.cw, L.ch, look.radius * u, look.backFrame, look.backEdge);
+  ctx.translate(inset, inset);
+  ctx.beginPath();
+  ctx.rect(0, 0, w, h);
+  ctx.clip();
+  ctx.fillStyle = look.backFill;
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = ctx.fillStyle = look.backLine;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  if (series < 2) {
+    const step = (series === 0 ? 7 : 9) * u;
+    for (let offset = -h; offset < w; offset += step) {
+      ctx.moveTo(offset, h);
+      ctx.lineTo(offset + h, 0);
+      if (series === 1) { ctx.moveTo(offset, 0); ctx.lineTo(offset + h, h); }
+    }
+    ctx.stroke();
+  } else if (series === 2) {
+    const step = 13 * u;
+    for (let y = step / 2; y < h + step; y += step)
+      for (let x = step / 2; x < w + step; x += step) { ctx.moveTo(x + 3.2 * u, y); ctx.arc(x, y, 3.2 * u, 0, Math.PI * 2); }
+    ctx.fill();
+  } else {
+    for (let radius = 5 * u; radius < Math.hypot(w, h) / 2; radius += 8 * u) { ctx.moveTo(w / 2 + radius, h / 2); ctx.arc(w / 2, h / 2, radius, 0, Math.PI * 2); }
+    ctx.stroke();
+  }
+}
+
+function paintTable() {
+  const u = L.unit, w = innerWidth, h = innerHeight, ctx = canvasFor(tableCanvas, w, h);
+  ctx.fillStyle = look.table;
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = look.patternColor;
+  if (look.pattern === 'dots') {
+    for (let y = 10; y < h; y += 20) for (let x = 10; x < w; x += 20) ctx.fillRect(x, y, 1.5, 1.5);
+  } else if (look.pattern === 'stars') {
+    let s = 7;
+    const next = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
+    for (let star = 0; star < w * L.height / 5200; star++) {
+      const x = next() * w, y = next() * L.height, size = next();
+      ctx.globalAlpha = 0.25 + size * 0.6;
+      ctx.beginPath();
+      ctx.arc(x, y, size < 0.9 ? 0.9 : 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Тонкие линии креста, показывающие связь между внутренним и внешним крестом (свой луч!)
+  ctx.save();
+  ctx.strokeStyle = look.mark;
+  ctx.globalAlpha = 0.38;
+  ctx.lineWidth = Math.max(1, 1.5 * u);
+  ctx.setLineDash([4 * u, 4 * u]);
+  for (let i = 0; i < 4; i++) {
+    const x1 = pileX(PILE_INNER + i) + L.cw / 2, y1 = pileY(PILE_INNER + i) + L.ch / 2;
+    const x2 = pileX(PILE_OUTER + i) + L.cw / 2, y2 = pileY(PILE_OUTER + i) + L.ch / 2;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Слоты под 19 стопок
+  for (let pile = 0; pile < PILES; pile++) {
+    ctx.save();
+    ctx.translate(pileX(pile), pileY(pile));
+    framed(ctx, L.cw, L.ch, look.radius * u, look.slotFill, look.slot, look.slotWidth);
+    ctx.fillStyle = look.mark;
+    ctx.strokeStyle = look.mark;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    if (pile === PILE_DECK) {
+      ctx.lineWidth = Math.max(1, 2 * u);
+      ctx.beginPath();
+      ctx.arc(L.cw / 2, L.ch / 2, 16 * u, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (pile === PILE_STOCK) {
+      ctx.font = `700 ${Math.round(18 * u)}px ${look.family}`;
+      ctx.fillText('A+', L.cw / 2, L.ch / 2);
+    } else if (pile >= PILE_OUTER && pile < PILE_DIAG) {
+      ctx.font = `700 ${Math.round(20 * u)}px ${look.family}`;
+      ctx.fillText('+', L.cw / 2, L.ch / 2);
+    } else if (pile >= PILE_DIAG) {
+      ctx.font = `800 ${Math.round(26 * u)}px ${look.family}`;
+      ctx.fillText('K', L.cw / 2, L.ch / 2 - 4 * u);
+      ctx.font = `600 ${Math.round(11 * u)}px sans-serif`;
+      ctx.fillText('K..A', L.cw / 2, L.ch / 2 + 20 * u);
+    } else if (pile >= PILE_INNER && pile < PILE_OUTER) {
+      ctx.beginPath();
+      ctx.moveTo(L.cw * 0.35, L.ch * 0.35);
+      ctx.lineTo(L.cw * 0.65, L.ch * 0.65);
+      ctx.moveTo(L.cw * 0.65, L.ch * 0.35);
+      ctx.lineTo(L.cw * 0.35, L.ch * 0.65);
+      ctx.lineWidth = Math.max(1, 1.5 * u);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  tableMesh.material.map.dispose();
+  tableMesh.material.map.needsUpdate = true;
+}
+
+function paint() {
+  paintDue = false;
+  paintTable();
+  const fresh = texture => { texture.dispose(); texture.needsUpdate = true; return texture.image; };
+  for (let id = 0; id < 52; id++) paintFace(canvasFor(fresh(faceTextures[id]), L.cw, L.ch), id);
+  paintBack(canvasFor(fresh(backTexture), L.cw, L.ch));
+  const shade = canvasFor(fresh(shadowTexture), L.cw, L.ch);
+  roundRect(shade, 0, 0, L.cw, L.ch, look.radius * L.unit);
+  shade.fillStyle = look.shadow;
+  shade.fill();
+}
+
+function topRect(pile) {
+  const here = game.piles[pile];
+  if (here.length) {
+    const [x, y] = cardPos(infos[here[here.length - 1].id]);
+    return { x, y, w: L.cw, h: L.ch };
+  }
+  return { x: pileX(pile), y: pileY(pile), w: L.cw, h: L.ch };
+}
+
+function drawMarks() {
+  marksDue = false;
+  const u = L.unit;
+  const rings = [];
+  const ring = (rect, margin, width, color, extra = '') =>
+    rings.push(`<i class="${extra}" style="left:${rect.x - margin}px;top:${rect.y - margin}px;width:${rect.w + 2 * margin}px;height:${rect.h + 2 * margin}px;border-radius:${look.radius * u + margin}px;border:${width}px solid ${color}"></i>`);
+
+  for (const pile of targets) ring(topRect(pile), 5 * u, Math.max(1, 1.5 * u), look.ring, pileInfo[pile].count ? 'faint' : '');
+  if (keyboard) ring(topRect(cursorPile), 8 * u, Math.max(1, 1.5 * u), look.cursor);
+  const outline = Math.max(2, 2.5 * u);
+  if (selPile >= 0) ring(topRect(selPile), 3 * u, outline, look.ring);
+  if (hintFrom >= 0) ring(topRect(hintFrom), 3 * u, outline, look.ring, 'breathe');
+  if (hintTo >= 0) ring(topRect(hintTo), 3 * u, outline, look.ring, 'breathe');
+  if (badFlashPile >= 0 && badFlashTimer > 0) ring(topRect(badFlashPile), 3 * u, outline, look.errRing);
+  $('rings').innerHTML = rings.join('');
+
+  // Бейджи количества карт в стопках и подписи зон
+  const badges = [];
+  for (let pile = 0; pile < PILES; pile++) {
+    const count = pileInfo[pile].count;
+    const showCount = count > 1 || (pile >= PILE_INNER && pile < PILE_OUTER && count > 0) || (pile >= PILE_DIAG && count > 0);
+    if (showCount) {
+      const r = topRect(pile);
+      const label = pile >= PILE_DIAG ? `${count}/26` : `${count}`;
+      badges.push(`<span class="pile-badge" style="left:${r.x + r.w - 4 * u}px;top:${r.y + 4 * u}px;background:${look.badgeBg};color:${look.badgeFg};border:1px solid ${look.slot}">${label}</span>`);
+    }
+  }
+  badges.push(`<span class="pile-label" style="left:${pileX(PILE_STOCK) + L.cw / 2}px;top:${pileY(PILE_STOCK) + L.ch + 6 * u}px;color:${look.mark}">Склад</span>`);
+  badges.push(`<span class="pile-label" style="left:${pileX(PILE_ROW + 2) + L.cw / 2}px;top:${Math.max(4, pileY(PILE_ROW) - 14 * u)}px;color:${look.mark}">Ряд</span>`);
+  $('badges').innerHTML = badges.join('');
+}
+
+const clock = seconds => {
+  const two = n => String(Math.floor(n)).padStart(2, '0');
+  const m = `${two(seconds % 3600 / 60)}:${two(seconds % 60)}`;
+  return seconds >= 3600 ? `${Math.floor(seconds / 3600)}:${m}` : m;
+};
+
+// ---- 5 функций рамки
+
+function build() {
+  scene.fog = null;
+  const flat = canvas => {
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.generateMipmaps = false;
+    texture.minFilter = texture.magFilter = THREE.LinearFilter;
+    return texture;
+  };
+  const sheet = (texture, order) => {
+    const mesh = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthTest: false, fog: false }));
+    mesh.renderOrder = order;
+    scene.add(mesh);
+    return mesh;
+  };
+  const plane = new THREE.PlaneGeometry(1, 1), blank = () => document.createElement('canvas');
+  tableCanvas = blank();
+  tableMesh = sheet(flat(tableCanvas), -10);
+  backTexture = flat(blank());
+  shadowTexture = flat(blank());
+  for (let id = 0; id < 52; id++) faceTextures.push(flat(blank()));
+  for (let id = 0; id < DECK_SIZE; id++) {
+    cards.push({ mesh: sheet(backTexture, id), x: 0, y: 0, fromX: 0, fromY: 0, toX: NaN, toY: NaN, glide: 1, up: false, shown: false, flip: -1 });
+  }
+  dragShadow = sheet(shadowTexture, 0);
+  dragShadow.visible = false;
+
+  $('swatches').innerHTML = LOOKS.map((each, i) => `<button class="swatch" data-do="series${i}" title="${each.name}  ·  ${each.about}  ·  ${i + 1}" style="--ring:${each.tint}">
+    <svg viewBox="0 0 16 22"><rect x=".5" y=".5" width="15" height="21" rx="${each.radius * 0.25}" fill="${each.face}" stroke="${each.edge}"/>
+    <path transform="translate(3 6) scale(${10 / 24})" d="${SUIT_PATHS[0]}" ${each.centreOutline ? `fill="none" stroke="${each.black}" stroke-width="2.2"` : `fill="${each.black}"`}/></svg></button>`).join('');
+  for (const button of document.querySelectorAll('[data-do]')) button.addEventListener('click', () => clicks.push(button.dataset.do));
+  $('paused-keys').innerHTML = $('keys').innerHTML;
+
+  $('over-new').addEventListener('click', () => { if (state === 'over' || state === 'won') startRound(); });
+  $('over-undo').addEventListener('click', () => {
+    if (state === 'over' && game?.history.length) {
+      undo();
+      show('playing');
+    }
+  });
+
+  const canvas = renderer.domElement;
+  canvas.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || state !== 'playing') return;
+    canvas.setPointerCapture(event.pointerId);
+    mouse.x = event.clientX; mouse.y = event.clientY;
+    events.push({ type: 'down', x: event.clientX, y: event.clientY });
+  });
+  canvas.addEventListener('pointermove', event => { mouse.x = event.clientX; mouse.y = event.clientY; });
+  canvas.addEventListener('pointerup', event => { if (event.button === 0 && state === 'playing') { mouse.x = event.clientX; mouse.y = event.clientY; events.push({ type: 'up' }); } });
+  canvas.addEventListener('pointercancel', () => { if (state === 'playing') events.push({ type: 'cancel' }); });
+
+  addEventListener('keydown', event => {
+    if (event.code !== 'Escape' || state !== 'playing' || !(dragPile >= 0 || selPile >= 0 || hintFrom >= 0 || stuck)) return;
+    event.stopImmediatePropagation();
+    event.preventDefault();
+    if (dragPile >= 0) cancelDrag();
+    clearMarks();
+  }, true);
+  addEventListener('pagehide', () => { if (game?.actions.length && !won() && !isLost()) save(); });
+}
+
+function resized() {
+  ratio = renderer.getPixelRatio();
+  Object.assign(camera, { left: 0, right: innerWidth, top: 0, bottom: -innerHeight });
+  camera.updateProjectionMatrix();
+  measure();
+  tableMesh.scale.set(innerWidth, innerHeight, 1);
+  tableMesh.position.set(innerWidth / 2, -innerHeight / 2, 0);
+  if (game) { resizing = true; settle = 0.12; place(false); marksDue = true; }
+  paintDue = true;
+}
+
+function reset() {
+  dragPile = -1;
+  press = lastClick = null;
+  events.length = clicks.length = 0;
+  elapsed = 0;
+  badFlashPile = -1;
+  badFlashTimer = 0;
+  clearMarks();
+  if (!restore() || won() || isLost()) newGame();
+  setSeries(series, false);
+  refresh();
+  place(false);
+}
+
+function screenInput(key) {
+  if (state === 'over' && key === 'z' && game?.history.length) {
+    undo();
+    show('playing');
+    return true;
+  }
+  return false;
+}
+
+function act(name) {
+  if (name.startsWith('series')) return setSeries(Number(name.slice(6)));
+  if (state !== 'playing') return;
+  if (name === 'undo') undo();
+  if (name === 'hint') hint();
+  if (name === 'deal') newGame();
+  if (name === 'keys') show('paused');
+}
+
+function update(dt) {
+  if (game.actions.length && !won() && !isLost()) elapsed = Math.min(359999, elapsed + dt);
+  if (badFlashTimer > 0) {
+    badFlashTimer -= dt;
+    if (badFlashTimer <= 0) { badFlashPile = -1; marksDue = true; }
+  }
+  for (const event of events.splice(0)) pointerEvent(event);
+  if (press && !press.moved && press.at?.card && Math.hypot(mouse.x - press.x, mouse.y - press.y) > 6 && draggable(press.at.pile)) {
+    press.moved = true;
+    clearMarks();
+    dragPile = press.at.pile;
+  }
+  if (dragPile < 0) {
+    if (wasPressed('left')) navigate(-1, 0);
+    if (wasPressed('right')) navigate(1, 0);
+    if (wasPressed('up')) navigate(0, -1);
+    if (wasPressed('down')) navigate(0, 1);
+    if (wasPressed('action')) keyboardDo(activate);
+    if (wasPressed('send')) keyboardDo(autoPlay);
+    if (wasPressed('draw')) clickDeck();
+    if (wasPressed('hint')) hint();
+    if (wasPressed('undo')) undo();
+    if (wasPressed('deal')) newGame();
+    for (let i = 0; i < 4; i++) if (wasPressed(`series${i}`)) setSeries(i);
+    if (wasPressed('help')) show('paused');
+    for (const name of clicks.splice(0)) act(name);
+  }
+}
+
+function draw(dt) {
+  if (state !== 'playing') {
+    events.length = 0;
+    if (dragPile >= 0) cancelDrag();
+    press = null;
+  }
+  for (const name of clicks.splice(0)) act(name);
+  if (resizing && (settle -= dt) <= 0) resizing = false;
+  if (paintDue && !resizing) paint();
+  if (marksDue) drawMarks();
+
+  const dx = dragPile >= 0 ? mouse.x - press.x : 0, dy = dragPile >= 0 ? mouse.y - press.y : 0;
+  let hasShadow = false;
+  for (let id = 0; id < DECK_SIZE; id++) {
+    const card = cards[id], info = infos[id];
+    const isTop = info.index === info.count - 1;
+    const dragged = info.pile === dragPile && isTop;
+    if (card.glide < 1) {
+      card.glide = Math.min(1, card.glide + dt / 0.19);
+      const eased = 1 - (1 - card.glide) ** 3;
+      card.x = card.fromX + (card.toX - card.fromX) * eased;
+      card.y = card.fromY + (card.toY - card.fromY) * eased;
+    }
+    let turn = 1;
+    if (card.flip >= 0) {
+      card.flip += dt;
+      if (card.flip >= 0.08) card.shown = card.up;
+      turn = card.flip < 0.08 ? 1 - (card.flip / 0.08) ** 2 : 1 - (1 - Math.min(1, (card.flip - 0.08) / 0.09)) ** 2;
+      if (card.flip >= 0.17) card.flip = -1;
+    }
+    const x = card.x + (dragged ? dx : 0), y = card.y + (dragged ? dy : 0);
+    card.mesh.material.map = card.shown ? faceTextures[cardFaceId(id)] : backTexture;
+    card.mesh.scale.set(Math.max(0.001, L.cw * turn), L.ch, 1);
+    card.mesh.position.set(x + L.cw / 2, -(y + L.ch / 2), 0);
+    card.mesh.renderOrder = info.index + (dragged ? 250 : card.glide < 1 ? 150 : 0);
+
+    // Оптимизация: карты глубоко в стопке, не видные под верхними 4, всё равно закрыты;
+    // но у нас всего 104 плоских меша, их рендер бесплатен, а сдвиг даёт объем.
+    if (dragged) {
+      hasShadow = true;
+      dragShadow.visible = true;
+      dragShadow.scale.set(L.cw, L.ch, 1);
+      dragShadow.position.set(x + L.cw / 2 + 5 * L.unit, -(y + L.ch / 2 + 6 * L.unit), 0);
+      dragShadow.renderOrder = card.mesh.renderOrder - 0.5;
+    }
+  }
+  if (!hasShadow) dragShadow.visible = false;
+
+  for (const tune of tunes) if ((tune[0] -= dt) <= 0) sound(tune[1], 0.3, 'triangle', tune[1], 0.07);
+  tunes = tunes.filter(tune => tune[0] > 0);
+
+  const passShow = Math.min(game.passCount + 1, 5);
+  const deckLeft = pileInfo[PILE_DECK].count;
+  const diag = diagCount();
+  const text = `${clock(elapsed)}|${deckLeft}|${passShow}|${diag}|${game.history.length > 0}|${stuck}|${state}`;
+  if (text !== hudText) {
+    hudText = text;
+    $('time').textContent = clock(elapsed);
+    $('stock').textContent = deckLeft;
+    $('pass').textContent = `${passShow}/5`;
+    $('found').textContent = `${diag}/104`;
+    $('progress').style.width = `${diag / DECK_SIZE * 100}%`;
+    $('undo').disabled = !game.history.length;
+    $('hud').classList.toggle('stuck', stuck);
+    const hideOverlays = state !== 'playing';
+    $('badges').style.visibility = hideOverlays ? 'hidden' : 'visible';
+    $('rings').style.visibility = hideOverlays ? 'hidden' : 'visible';
+  }
+}
+
+// =============================================================================
+// THE FRAME, PART TWO
+// =============================================================================
+$('best').textContent = best === null ? '—' : formatScore(best);
+
+function show(next) {
+  state = next;
+  for (const id of ['title', 'paused', 'over', 'help']) $(id).classList.toggle('show', id === next || (id === 'over' && next === 'won'));
+}
+
+function startRound() {
+  reset();
+  _stepPressed.clear();
+  _stepClicks.clear();
+  show('playing');
+  sound(440, 0.12, 'square', 880);
+}
+
+function endRound(wonFlag, { title, detail } = {}) {
+  if (state !== 'playing') return;
+  const isBest = BEST_IS === 'lower' ? wonFlag && (best === null || score < best) : score > (best ?? 0);
+  if (isBest) { best = score; saved.set('best', best); $('best').textContent = formatScore(best); }
+  $('over-title').textContent = title ?? (wonFlag ? 'Победа' : 'Игра окончена');
+  $('over-detail').textContent = detail ?? `Ходов: ${formatScore(score)}`;
+  $('over-best').textContent = isBest ? 'Новый рекорд!' : '';
+  show(wonFlag ? 'won' : 'over');
+}
+
+for (const line of document.querySelectorAll('.leave')) line.hidden = history.length <= 1;
+
+const STEP = 1 / 120, _clock = new THREE.Clock();
+let _accumulator = 0;
+
+function frame() {
+  const dt = Math.min(_clock.getDelta(), 0.1);
+
+  if (wasPressed('mute')) { _muted = !_muted; saved.set('muted', _muted); }
+  if (state === 'help') {
+    if (_pressed.size) show(_helpFrom);
+  } else if (wasPressed('help') && state !== 'playing') {
+    _helpFrom = state;
+    show('help');
+  } else if ((state === 'title' || state === 'over' || state === 'won') && wasPressed('pause') && history.length > 1) {
+    history.back();
+  } else if (state === 'title' || state === 'over' || state === 'won') {
+    const kept = typeof screenInput === 'function' && [..._pressed].some(key => screenInput(key));
+    if (!kept && (wasPressed('action') || wasClicked(0))) startRound();
+  } else if (state === 'paused') {
+    if (wasPressed('pause')) show('playing');
+    else if (wasPressed('leave') && history.length > 1) history.back();
+  } else if (wasPressed('pause')) {
+    show('paused');
+  } else {
+    _accumulator += dt;
+    for (let steps = 0; _accumulator >= STEP && steps < 12 && state === 'playing'; steps++) {
+      _inStep = true;
+      update(STEP);
+      _inStep = false;
+      _stepPressed.clear();
+      _stepClicks.clear();
+      _accumulator -= STEP;
+    }
+  }
+  if (state !== 'playing') { _accumulator = 0; _stepPressed.clear(); _stepClicks.clear(); }
+  _pressed.clear();
+  _clicks.clear();
+
+  if (typeof draw === 'function') draw(dt, _accumulator / STEP);
+  $('score').textContent = formatScore(score);
+  shake = Math.max(0, shake - dt);
+  const shakeX = (Math.random() - 0.5) * shake, shakeY = (Math.random() - 0.5) * shake;
+  camera.position.x += shakeX;
+  camera.position.y += shakeY;
+  renderer.render(scene, camera);
+  camera.position.x -= shakeX;
+  camera.position.y -= shakeY;
+}
+
+build();
+if (typeof resized === 'function') resized();
+reset();
+renderer.setAnimationLoop(frame);
+</script>
+</body>
+</html>
